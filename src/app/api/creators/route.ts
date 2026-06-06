@@ -59,17 +59,22 @@ let creators = [
 ];
 
 export async function GET() {
-  // Simulate data changing in the background
-  creators = creators.map((c) => ({
-    ...c,
-    followers: c.followers + Math.floor(Math.random() * 21) - 10, // Change by +/- 10
-  }));
-
   // Artificial 1s delay
   await new Promise((resolve) => setTimeout(resolve, 1000));
 
+  // Deterministic "Pulse": fluctuation based on 10-second cycles
+  // This feels alive but doesn't "drift" away forever
+  const pulseFactor = Math.sin(Date.now() / 2000); // Waves every ~12.5 seconds
+  const drift = Math.round(pulseFactor * 10); // +/- 10 fluctuation
+
   const timestamp = new Date().toLocaleTimeString();
-  const data = creators.map((c) => ({ ...c, lastUpdated: timestamp }));
+  const data = creators.map((c) => ({
+    ...c,
+    baseFollowers: c.followers,
+    pulseOffset: drift,
+    followers: c.followers + drift, // Keeping this for backward compatibility
+    lastUpdated: timestamp,
+  }));
 
   return NextResponse.json(data);
 }

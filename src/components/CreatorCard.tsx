@@ -5,25 +5,46 @@ import { UserPlus, UserMinus, RefreshCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import Image from "next/image";
+import { useRef } from "react";
+import AnimatedNumber from "./AnimatedNumber";
 
 interface CreatorCardProps {
   creator: Creator;
   onFollow: (id: string, action: "follow" | "unfollow") => void;
   onHover: (id: string) => void;
+  onClick: () => void;
   isMutating: boolean;
 }
 
-export default function CreatorCard({ creator, onFollow, onHover, isMutating }: CreatorCardProps) {
+export default function CreatorCard({ creator, onFollow, onHover, onClick, isMutating }: CreatorCardProps) {
+  const prefetchTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleMouseEnter = () => {
+    // 150ms debounce to prevent "Hover Storms"
+    prefetchTimerRef.current = setTimeout(() => {
+      onHover(creator.id);
+    }, 150);
+  };
+
+  const handleMouseLeave = () => {
+    if (prefetchTimerRef.current) {
+      clearTimeout(prefetchTimerRef.current);
+      prefetchTimerRef.current = null;
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ scale: 1.02 }}
-      onMouseEnter={() => onHover(creator.id)}
-      className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col gap-4 transition-all hover:shadow-md"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      onClick={onClick}
+      className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col gap-4 transition-all hover:shadow-md cursor-pointer group"
     >
       <div className="flex items-center gap-4">
-        <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-slate-100 bg-slate-50 flex-shrink-0 relative">
+        <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-slate-100 bg-slate-50 flex-shrink-0 relative group-hover:border-indigo-100 transition-colors">
           <Image
             src={creator.avatar}
             alt={creator.name}
@@ -35,7 +56,7 @@ export default function CreatorCard({ creator, onFollow, onHover, isMutating }: 
           />
         </div>
         <div className="min-w-0">
-          <h3 className="font-bold text-slate-900 text-lg truncate">{creator.name}</h3>
+          <h3 className="font-bold text-slate-900 text-lg truncate group-hover:text-indigo-600 transition-colors">{creator.name}</h3>
           <p className="text-slate-500 text-sm truncate">{creator.handle}</p>
           {creator.lastUpdated && (
             <p className="text-[10px] text-slate-400 font-mono mt-1">
@@ -48,7 +69,7 @@ export default function CreatorCard({ creator, onFollow, onHover, isMutating }: 
       <div className="grid grid-cols-2 gap-4 py-2 border-y border-slate-100">
         <div className="text-center">
           <p className="text-slate-400 text-xs uppercase font-semibold tracking-wider">Followers</p>
-          <p className="font-bold text-slate-900">{creator.followers.toLocaleString()}</p>
+          <AnimatedNumber value={creator.followers} className="font-bold text-slate-900" />
         </div>
         <div className="text-center">
           <p className="text-slate-400 text-xs uppercase font-semibold tracking-wider">Posts</p>
@@ -57,7 +78,10 @@ export default function CreatorCard({ creator, onFollow, onHover, isMutating }: 
       </div>
 
       <button
-        onClick={() => onFollow(creator.id, creator.isFollowing ? "unfollow" : "follow")}
+        onClick={(e) => {
+          e.stopPropagation(); // Prevent opening modal when clicking follow
+          onFollow(creator.id, creator.isFollowing ? "unfollow" : "follow");
+        }}
         disabled={isMutating}
         className={cn(
           "w-full py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-70",
